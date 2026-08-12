@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Game Đánh Bài — ThanhHai</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { background: #0a0e1a; font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 12px; color: #fff; touch-action: manipulation; overflow: hidden; }
+        .container { max-width: 480px; width: 100%; background: linear-gradient(160deg, #0e1628, #070b14); border-radius: 32px; padding: 20px 16px 28px; box-shadow: 0 30px 70px rgba(0,0,0,0.9); border: 1px solid rgba(255,255,255,0.04); }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .header h1 { font-size: 22px; font-weight: 800; background: linear-gradient(135deg, #f7971e, #ffd200); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .header .score { font-size: 14px; color: rgba(255,255,255,0.2); }
+        .header .score span { color: #ffd54f; font-weight: 700; }
+        
+        .table { background: #1a2a3a; border-radius: 24px; padding: 16px; min-height: 300px; border: 1px solid rgba(255,255,255,0.04); position: relative; }
+        .dealer-area { text-align: center; margin-bottom: 12px; }
+        .dealer-area .label { font-size: 10px; color: rgba(255,255,255,0.15); text-transform: uppercase; letter-spacing: 2px; }
+        .dealer-area .cards { display: flex; justify-content: center; gap: 4px; min-height: 60px; flex-wrap: wrap; padding: 4px 0; }
+        .player-area { text-align: center; }
+        .player-area .label { font-size: 10px; color: rgba(255,255,255,0.15); text-transform: uppercase; letter-spacing: 2px; }
+        .player-area .cards { display: flex; justify-content: center; gap: 4px; min-height: 60px; flex-wrap: wrap; padding: 4px 0; }
+        
+        .card { width: 50px; height: 70px; border-radius: 8px; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: 0.2s; flex-shrink: 0; color: #222; }
+        .card.red { color: #d32f2f; }
+        .card.black { color: #222; }
+        .card.back { background: linear-gradient(135deg, #1a3a6a, #0d1f3a); color: transparent; border: 1px solid rgba(255,255,255,0.05); }
+        .card.back::after { content: '🂠'; font-size: 28px; color: rgba(255,255,255,0.05); }
+        
+        .info { display: flex; justify-content: space-between; padding: 10px 4px; font-size: 13px; color: rgba(255,255,255,0.2); }
+        .info .value { font-weight: 700; }
+        .info .value.good { color: #4caf50; }
+        .info .value.bad { color: #ff6b6b; }
+        .info .value.blackjack { color: #ffd54f; }
+        
+        .actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+        .actions button { flex: 1; min-width: 60px; padding: 12px 8px; border: none; border-radius: 14px; font-size: 14px; font-weight: 700; cursor: pointer; transition: 0.15s; touch-action: manipulation; }
+        .actions button:active { transform: scale(0.94); }
+        .btn-hit { background: linear-gradient(135deg, #2979ff, #0d47a1); color: #fff; }
+        .btn-stand { background: linear-gradient(135deg, #ff6b6b, #c62828); color: #fff; }
+        .btn-double { background: linear-gradient(135deg, #ffd54f, #f9a825); color: #222; }
+        .btn-restart { background: rgba(255,255,255,0.04); color: rgba(255,255,255,0.3); border: 1px solid rgba(255,255,255,0.04); }
+        .actions button:disabled { opacity: 0.2; cursor: not-allowed; transform: none; }
+        
+        .result { text-align: center; padding: 10px; font-size: 20px; font-weight: 800; min-height: 40px; }
+        .result.win { color: #4caf50; }
+        .result.lose { color: #ff6b6b; }
+        .result.draw { color: #ffd54f; }
+        
+        .footer { margin-top: 14px; text-align: center; font-size: 9px; color: rgba(255,255,255,0.03); letter-spacing: 0.5px; }
+        @media (max-width: 400px) { .card { width: 42px; height: 60px; font-size: 14px; } .container { padding: 14px 10px; } .header h1 { font-size: 18px; } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>♠️ Đánh Bài</h1>
+        <div class="score">💰 <span id="scoreDisplay">100</span></div>
+    </div>
+
+    <div class="table">
+        <!-- Dealer -->
+        <div class="dealer-area">
+            <div class="label">🏦 Nhà cái</div>
+            <div class="cards" id="dealerCards"></div>
+        </div>
+
+        <!-- Player -->
+        <div class="player-area">
+            <div class="label">🧑 Bạn</div>
+            <div class="cards" id="playerCards"></div>
+        </div>
+
+        <!-- Info -->
+        <div class="info">
+            <span>Điểm bạn: <span class="value" id="playerScore">0</span></span>
+            <span>Điểm nhà cái: <span class="value" id="dealerScore">0</span></span>
+        </div>
+
+        <!-- Result -->
+        <div class="result" id="result"></div>
+
+        <!-- Actions -->
+        <div class="actions">
+            <button class="btn-hit" id="hitBtn">🃏 Rút</button>
+            <button class="btn-stand" id="standBtn">✋ Dừng</button>
+            <button class="btn-double" id="doubleBtn">💰 Gấp đôi</button>
+            <button class="btn-restart" id="restartBtn">🔄 Chơi lại</button>
+        </div>
+    </div>
+
+    <div class="footer">Blackjack — ThanhHaiMod © 2026</div>
+</div>
+
+<script>
+// ================================================================
+// GAME ĐÁNH BÀI — BLACKJACK
+// ================================================================
+
+(function() {
+    'use strict';
+
+    // ---- DOM ----
+    const dealerCards = document.getElementById('dealerCards');
+    const playerCards = document.getElementById('playerCards');
+    const playerScore = document.getElementById('playerScore');
+    const dealerScore = document.getElementById('dealerScore');
+    const result = document.getElementById('result');
+    const scoreDisplay = document.getElementById('scoreDisplay');
+    const hitBtn = document.getElementById('hitBtn');
+    const standBtn = document.getElementById('standBtn');
+    const doubleBtn = document.getElementById('doubleBtn');
+    const restartBtn = document.getElementById('restartBtn');
+
+    // ---- Game state ----
+    let deck = [];
+    let playerHand = [];
+    let dealerHand = [];
+    let score = 100;
+    let gameOver = false;
+    let isDouble = false;
+
+    // ---- Create deck ----
+    function createDeck() {
+        const suits = ['♠', '♥', '♦', '♣'];
+        const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+        const deck = [];
+        for (const suit of suits) {
+            for (const rank of ranks) {
+                deck.push({ suit, rank });
+            }
+        }
+        return shuffle(deck);
+    }
+
+    function shuffle(deck) {
+        for (let i = deck.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [deck[i], deck[j]] = [deck[j], deck[i]];
+        }
+        return deck;
+    }
+
+    // ---- Card value ----
+    function cardValue(card) {
+        if (card.rank === 'A') return 11;
+        if (['J', 'Q', 'K'].includes(card.rank)) return 10;
+        return parseInt(card.rank);
+    }
+
+    function handValue(hand) {
+        let value = 0;
+        let aces = 0;
+        for (const card of hand) {
+            if (card.rank === 'A') aces++;
+            value += cardValue(card);
+        }
+        while (value > 21 && aces > 0) {
+            value -= 10;
+            aces--;
+        }
+        return value;
+    }
+
+    // ---- Render ----
+    function render() {
+        // Player
+        playerCards.innerHTML = '';
+        for (const card of playerHand) {
+            const el = document.createElement('div');
+            const isRed = card.suit === '♥' || card.suit === '♦';
+            el.className = `card ${isRed ? 'red' : 'black'}`;
+            el.textContent = card.rank + card.suit;
+            playerCards.appendChild(el);
+        }
+        playerScore.textContent = handValue(playerHand);
+
+        // Dealer
+        dealerCards.innerHTML = '';
+        for (let i = 0; i < dealerHand.length; i++) {
+            const el = document.createElement('div');
+            if (i === 0 && !gameOver && !isDouble) {
+                el.className = 'card back';
+                el.textContent = '';
+            } else {
+                const card = dealerHand[i];
+                const isRed = card.suit === '♥' || card.suit === '♦';
+                el.className = `card ${isRed ? 'red' : 'black'}`;
+                el.textContent = card.rank + card.suit;
+            }
+            dealerCards.appendChild(el);
+        }
+        dealerScore.textContent = gameOver || isDouble ? handValue(dealerHand) : dealerHand.length > 0 ? cardValue(dealerHand[0]) + ' + ?' : '0';
+
+        // Score
+        scoreDisplay.textContent = score;
+
+        // Buttons
+        hitBtn.disabled = gameOver || isDouble || handValue(playerHand) >= 21;
+        standBtn.disabled = gameOver || isDouble;
+        doubleBtn.disabled = gameOver || isDouble || playerHand.length !== 2 || score < 10;
+    }
+
+    // ---- Check winner ----
+    function checkWinner() {
+        const pVal = handValue(playerHand);
+        const dVal = handValue(dealerHand);
+
+        if (pVal > 21) {
+            result.textContent = '💀 Bạn quắc! Nhà cái thắng!';
+            result.className = 'result lose';
+            score -= 10;
+            return 'lose';
+        }
+        if (dVal > 21) {
+            result.textContent = '🎉 Nhà cái quắc! Bạn thắng!';
+            result.className = 'result win';
+            score += 10;
+            return 'win';
+        }
+        if (pVal > dVal) {
+            result.textContent = '🎉 Bạn thắng!';
+            result.className = 'result win';
+            score += 10;
+            return 'win';
+        }
+        if (dVal > pVal) {
+            result.textContent = '💀 Nhà cái thắng!';
+            result.className = 'result lose';
+            score -= 10;
+            return 'lose';
+        }
+        result.textContent = '🤝 Hòa!';
+        result.className = 'result draw';
+        return 'draw';
+    }
+
+    // ---- Dealer play ----
+    function dealerPlay() {
+        while (handValue(dealerHand) < 17) {
+            dealerHand.push(deck.pop());
+        }
+        gameOver = true;
+        render();
+        checkWinner();
+        render();
+        if (score < 0) score = 0;
+        scoreDisplay.textContent = score;
+    }
+
+    // ---- Player hit ----
+    function hit() {
+        if (gameOver || isDouble) return;
+        playerHand.push(deck.pop());
+        const val = handValue(playerHand);
+        render();
+        if (val > 21) {
+            gameOver = true;
+            dealerPlay();
+        } else if (val === 21) {
+            stand();
+        }
+    }
+
+    // ---- Player stand ----
+    function stand() {
+        if (gameOver || isDouble) return;
+        gameOver = true;
+        render();
+        dealerPlay();
+    }
+
+    // ---- Double ----
+    function doubleDown() {
+        if (gameOver || isDouble || playerHand.length !== 2 || score < 10) return;
+        isDouble = true;
+        score -= 10;
+        playerHand.push(deck.pop());
+        render();
+        if (handValue(playerHand) > 21) {
+            gameOver = true;
+            dealerPlay();
+        } else {
+            dealerPlay();
+        }
+    }
+
+    // ---- Restart ----
+    function restart() {
+        if (score < 10) {
+            result.textContent = '💔 Hết tiền! Nhấn chơi lại để reset.';
+            result.className = 'result lose';
+            return;
+        }
+        deck = createDeck();
+        playerHand = [deck.pop(), deck.pop()];
+        dealerHand = [deck.pop(), deck.pop()];
+        gameOver = false;
+        isDouble = false;
+        result.textContent = '';
+        result.className = 'result';
+        render();
+    }
+
+    // ---- Reset full ----
+    function fullReset() {
+        score = 100;
+        restart();
+        scoreDisplay.textContent = score;
+    }
+
+    // ---- Events ----
+    hitBtn.addEventListener('click', hit);
+    standBtn.addEventListener('click', stand);
+    doubleBtn.addEventListener('click', doubleDown);
+    restartBtn.addEventListener('click', function() {
+        if (score < 10) {
+            fullReset();
+        } else {
+            restart();
+        }
+    });
+
+    // ---- Init ----
+    deck = createDeck();
+    playerHand = [deck.pop(), deck.pop()];
+    dealerHand = [deck.pop(), deck.pop()];
+    render();
+
+    console.log('♠️ Game Đánh Bài — Blackjack loaded');
+    console.log('🎯 Rút bài, dừng, gấp đôi — chơi như casino');
+})();
+</script>
+</body>
+</html>
